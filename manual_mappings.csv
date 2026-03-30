@@ -1,0 +1,31 @@
+token,category,example
+ZEPTO,Groceries,Zepto
+BLINKIT,Groceries,Blinkit
+ETERNAL,Groceries,Eternal
+SWIGGY,Food:Delivery,Swiggy order
+ZOMATO,Food:Delivery,Zomato order
+UBER,Transport:Taxi,Uber ride
+OLA,Transport:Taxi,Ola ride
+BIGBASKET,Grocery:Online,BigBasket order
+AMAZON,Shopping,Amazon order
+RELIANCE,Grocery:Supermarket,Reliance Retail
+PAYTM,Payment,Paytm wallet
+FLIPKART,Shopping,Flipkart order
+LIFESTYLE,Shopping,Lifestyle International
+ZUDIO,Shopping,Zudio
+HENNES,Shopping,Hennes and Mauritz
+MAURITZ,Shopping,H and M
+WESTSIDE,Shopping,Westside
+INTERNATION,Shopping,Lifestyle Intl narration
+IGP,Shopping,IGP COM gifts
+FEATHER,Groceries,Feather Weight Wines
+STARBUCKS,Dining,Tata Starbucks
+REDBUS,Travel,redBus
+YATRA,Travel,Yatra
+CLEARTRIP,Travel,Cleartrip
+GOIBIBO,Travel,Goibibo flight/hotel
+DINEOUT,Dining,Dineout
+BISTRO,Groceries,Bistro
+SHELL,Transport:Fuel,Shell petrol
+IOC,Transport:Fuel,Indian Oil petrol
+

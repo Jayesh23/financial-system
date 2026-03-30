@@ -1,0 +1,31 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: expense
+      POSTGRES_PASSWORD: expensepass
+      POSTGRES_DB: expense_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  metabase:
+    image: metabase/metabase:v1.52.0
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_DBNAME: expense_db
+      MB_DB_PORT: 5432
+      MB_DB_USER: expense
+      MB_DB_PASS: expensepass
+      MB_DB_HOST: postgres
+    ports:
+      - "3000:3000"
+    depends_on:
+      - postgres
+
+volumes:
+  pgdata:
+

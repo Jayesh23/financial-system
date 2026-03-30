@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Finance Tracer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0f0f12;
+      --surface: #18181c;
+      --border: #2a2a2e;
+      --text: #e4e4e7;
+      --muted: #71717a;
+      --debit: #f87171;
+      --credit: #4ade80;
+      --accent: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'DM Sans', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.5; }
+    .container { max-width: 1280px; margin: 0 auto; padding: 1.5rem; }
+    header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); }
+    h1 { font-size: 1.5rem; font-weight: 700; margin: 0; letter-spacing: -0.02em; }
+    .status { font-size: 0.8rem; color: var(--muted); padding: 0.25rem 0.5rem; border-radius: 6px; background: var(--surface); }
+    .status.db::before { content: "● "; color: var(--credit); }
+    .status.local::before { content: "● "; color: var(--muted); }
+    nav.tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+    nav.tabs button {
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      padding: 0.5rem 1rem; border-radius: 8px; cursor: pointer; font-weight: 500; font-size: 0.9rem;
+    }
+    nav.tabs button.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+    section.panel { display: none; }
+    section.panel.active { display: block; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.25rem; }
+    .card .label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem; }
+    .card .value { font-size: 1.25rem; font-weight: 600; }
+    .card.spent .value { color: var(--debit); }
+    .card.received .value { color: var(--credit); }
+    .filters { display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center; margin-bottom: 1rem; }
+    .filters label { font-size: 0.8rem; color: var(--muted); }
+    .filters input, .filters select {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 6px; color: var(--text);
+      padding: 0.35rem 0.5rem; font-size: 0.85rem; max-width: 100%;
+    }
+    .filters button, .btn {
+      background: var(--accent); color: var(--bg); border: none; border-radius: 6px; padding: 0.45rem 0.9rem;
+      font-weight: 600; font-size: 0.85rem; cursor: pointer;
+    }
+    .btn-secondary { background: #2563eb; color: #fff; }
+    .btn-danger { background: #b91c1c; color: #fff; }
+    .btn-ghost { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th { text-align: left; padding: 0.65rem 0.85rem; font-weight: 600; color: var(--muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 1px solid var(--border); }
+    td { padding: 0.55rem 0.85rem; border-bottom: 1px solid var(--border); }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+    .amt { font-variant-numeric: tabular-nums; font-weight: 500; }
+    .amt.debit { color: var(--debit); }
+    .amt.credit { color: var(--credit); }
+    .desc { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .muted { color: var(--muted); font-size: 0.8rem; }
+    .charts { margin-top: 1.25rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; }
+    .chart-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0.65rem; height: 260px; }
+    .loading { color: var(--muted); padding: 2rem; text-align: center; }
+    .error { color: var(--debit); padding: 1rem; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+    .box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }
+    .box h3 { margin: 0 0 0.75rem; font-size: 1rem; }
+    input[type="number"] { width: 7rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Finance Tracer</h1>
+      <span class="status" id="status">Checking…</span>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button type="button" class="active" data-tab="tx">Transactions</button>
+      <button type="button" data-tab="plan">Budgets & goals</button>
+      <button type="button" data-tab="insight">Insights</button>
+    </nav>
+
+    <section id="panel-tx" class="panel active">
+      <div class="cards">
+        <div class="card spent"><div class="label">Spent</div><div class="value" id="totalSpent">—</div></div>
+        <div class="card received"><div class="label">Received</div><div class="value" id="totalReceived">—</div></div>
+        <div class="card"><div class="label">Transactions</div><div class="value" id="totalCount">—</div></div>
+      </div>
+
+      <div class="filters">
+        <label>From</label><input type="date" id="dateFrom">
+        <label>To</label><input type="date" id="dateTo">
+        <label>Bank</label>
+        <select id="bank"><option value="">All</option></select>
+        <label>Account</label>
+        <select id="accountId"><option value="">All</option></select>
+        <label>Category</label>
+        <select id="category"><option value="">All</option></select>
+        <label>Type</label>
+        <select id="txnType">
+          <option value="">All</option>
+          <option value="expense">Expense</option>
+          <option value="income">Income</option>
+          <option value="transfer">Transfer</option>
+        </select>
+        <label>Merchant</label>
+        <input type="search" id="merchant" placeholder="Search…">
+        <label>Min ₹</label>
+        <input type="number" id="amountMin" step="0.01" placeholder="—">
+        <label>Max ₹</label>
+        <input type="number" id="amountMax" step="0.01" placeholder="—">
+        <label><input type="checkbox" id="excludeXfer"> Hide transfers in summary</label>
+        <button type="button" id="apply">Apply</button>
+        <a class="btn btn-secondary" id="exportLink" href="#">Export CSV</a>
+        <input type="file" id="csvFile" accept=".csv,text/csv">
+        <button type="button" class="btn btn-secondary" id="uploadStmt">Upload statement</button>
+        <button type="button" class="btn btn-ghost" id="uploadCanon" title="Requires Postgres">Import canonical CSV</button>
+        <button type="button" class="btn-danger" id="clearBtn">Clear</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Description</th>
+              <th>Account</th>
+              <th>Bank</th>
+              <th>Category</th>
+              <th>Type</th>
+              <th>Amount</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"><tr><td colspan="7" class="loading">Loading…</td></tr></tbody>
+        </table>
+      </div>
+
+      <div class="charts">
+        <div class="chart-wrap"><canvas id="chartSpend"></canvas></div>
+        <div class="chart-wrap"><canvas id="chartIncome"></canvas></div>
+        <div class="chart-wrap"><canvas id="chartMonth"></canvas></div>
+        <div class="chart-wrap"><canvas id="chartMerchant"></canvas></div>
+      </div>
+    </section>
+
+    <section id="panel-plan" class="panel">
+      <div class="grid2">
+        <div class="box">
+          <h3>Budgets (month)</h3>
+          <div class="filters" style="margin-bottom:0.75rem">
+            <input type="month" id="budgetMonth" value="">
+            <button type="button" id="loadBudgets">Load</button>
+          </div>
+          <div id="budgetStatus" class="muted">Set month and load.</div>
+          <hr style="border:0;border-top:1px solid var(--border);margin:1rem 0">
+          <p class="muted" style="font-size:0.8rem">Add / replace budget row</p>
+          <div class="filters">
+            <input type="text" id="budCat" placeholder="Category" style="width:10rem">
+            <input type="number" id="budAmt" placeholder="Limit ₹" step="0.01">
+            <label><input type="checkbox" id="budRoll"> Rollover</label>
+            <button type="button" id="saveBudget">Save</button>
+          </div>
+        </div>
+        <div class="box">
+          <h3>Cashflow (what-if)</h3>
+          <p class="muted" style="font-size:0.8rem;margin-top:0">Uses last N months (DB only).</p>
+          <div class="filters">
+            <select id="scenarioPick"><option value="">Baseline</option></select>
+            <button type="button" id="refreshForecast">Refresh</button>
+          </div>
+          <pre id="forecastOut" style="font-size:0.85rem;white-space:pre-wrap;margin:0.5rem 0 0"></pre>
+          <hr style="border:0;border-top:1px solid var(--border);margin:1rem 0">
+          <p class="muted" style="font-size:0.8rem">New scenario (deltas vs baseline average)</p>
+          <div class="filters">
+            <input type="text" id="scName" placeholder="Name" style="width:8rem">
+            <input type="number" id="scInc" placeholder="+Income/mo" step="100">
+            <input type="number" id="scExp" placeholder="+Expense/mo" step="100">
+            <input type="number" id="scOne" placeholder="One-time +" step="100">
+            <button type="button" id="saveScenario">Save scenario</button>
+          </div>
+        </div>
+        <div class="box">
+          <h3>Savings goals</h3>
+          <div id="goalsList" class="muted">—</div>
+          <hr style="border:0;border-top:1px solid var(--border);margin:1rem 0">
+          <div class="filters">
+            <input type="text" id="gName" placeholder="Goal name" style="width:9rem">
+            <input type="number" id="gTarget" placeholder="Target ₹" step="100">
+            <input type="date" id="gDate">
+            <button type="button" id="saveGoal">Add goal</button>
+          </div>
+          <div class="filters" style="margin-top:0.5rem">
+            <input type="text" id="gId" placeholder="Goal id" style="width:16rem;font-size:0.75rem">
+            <input type="number" id="gSaved" placeholder="Saved ₹" step="100">
+            <button type="button" id="patchGoal">Update saved</button>
+          </div>
+        </div>
+        <div class="box">
+          <h3>Borrow / lend</h3>
+          <div id="loansOut" class="muted">—</div>
+          <hr style="border:0;border-top:1px solid var(--border);margin:1rem 0">
+          <div class="filters">
+            <input type="text" id="lnParty" placeholder="Person" style="width:8rem">
+            <select id="lnDir"><option value="lent">I lent</option><option value="borrowed">I borrowed</option></select>
+            <input type="number" id="lnAmt" placeholder="Amount" step="0.01">
+            <input type="date" id="lnDate">
+            <button type="button" id="saveLoan">Add entry</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-insight" class="panel">
+      <div class="charts">
+        <div class="chart-wrap"><canvas id="chartBalance"></canvas></div>
+      </div>
+      <div class="grid2" style="margin-top:1rem">
+        <div class="box">
+          <h3>Possible duplicates</h3>
+          <p class="muted" style="font-size:0.75rem;margin:0 0 0.5rem">Same date, amount, and normalized narration. DB mode only.</p>
+          <button type="button" class="btn btn-danger" id="dedupeBtn" style="margin-bottom:0.75rem">Remove duplicate rows</button>
+          <div id="dupList" class="muted" style="font-size:0.8rem">—</div>
+        </div>
+        <div class="box">
+          <h3>Recurring merchants</h3>
+          <div id="recList" class="muted" style="font-size:0.8rem">—</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const tbody = document.getElementById('tbody');
+    const statusEl = document.getElementById('status');
+
+    function fmt(num) {
+      return new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(num);
+    }
+
+    function escapeHtml(s) {
+      const div = document.createElement('div');
+      div.textContent = s;
+      return div.innerHTML;
+    }
+
+    function queryParams() {
+      const p = new URLSearchParams();
+      const df = document.getElementById('dateFrom').value;
+      const dt = document.getElementById('dateTo').value;
+      const cat = document.getElementById('category').value;
+      const bank = document.getElementById('bank').value;
+      const acc = document.getElementById('accountId').value;
+      const mer = document.getElementById('merchant').value.trim();
+      const tt = document.getElementById('txnType').value;
+      const amn = document.getElementById('amountMin').value;
+      const amx = document.getElementById('amountMax').value;
+      if (df) p.set('from', df);
+      if (dt) p.set('to', dt);
+      if (cat) p.set('category', cat);
+      if (bank) p.set('bank', bank);
+      if (acc) p.set('account_id', acc);
+      if (mer) p.set('merchant', mer);
+      if (tt) p.set('txn_type', tt);
+      if (amn) p.set('amount_min', amn);
+      if (amx) p.set('amount_max', amx);
+      if (document.getElementById('excludeXfer').checked) p.set('exclude_transfers', '1');
+      p.set('limit', '800');
+      return p;
+    }
+
+    function destroyChart(canvasId) {
+      const el = document.getElementById(canvasId);
+      const c = Chart.getChart(el);
+      if (c) c.destroy();
+    }
+
+    async function load() {
+      const q = queryParams();
+      const qs = q.toString();
+      try {
+        const [txRes, sumRes, catRes, accRes, bankRes, stRes] = await Promise.all([
+          fetch('/api/transactions?' + qs),
+          fetch('/api/summary?' + qs),
+          fetch('/api/categories'),
+          fetch('/api/accounts'),
+          fetch('/api/banks'),
+          fetch('/api/status')
+        ]);
+        const transactions = await txRes.json();
+        const summary = await sumRes.json();
+        const categories = await catRes.json();
+        const accounts = await accRes.json();
+        const banks = await bankRes.json();
+        const status = await stRes.json();
+
+        statusEl.textContent = status.db ? 'Database' : 'Local (CSV)';
+        statusEl.className = 'status ' + (status.db ? 'db' : 'local');
+
+        const prevCat = document.getElementById('category').value;
+        document.getElementById('category').innerHTML = '<option value="">All</option>' +
+          categories.map(c => '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + '</option>').join('');
+        if (prevCat && categories.includes(prevCat)) document.getElementById('category').value = prevCat;
+
+        const prevBank = document.getElementById('bank').value;
+        document.getElementById('bank').innerHTML = '<option value="">All</option>' +
+          banks.map(b => '<option value="' + escapeHtml(b) + '">' + escapeHtml(b) + '</option>').join('');
+        if (prevBank && banks.includes(prevBank)) document.getElementById('bank').value = prevBank;
+
+        const prevAcc = document.getElementById('accountId').value;
+        document.getElementById('accountId').innerHTML = '<option value="">All</option>' +
+          accounts.map(a => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.label) + '</option>').join('');
+        if (prevAcc && accounts.some(a => a.id === prevAcc)) document.getElementById('accountId').value = prevAcc;
+
+        document.getElementById('exportLink').href = '/api/export.csv?' + qs;
+
+        let spent = 0, received = 0;
+        summary.forEach(s => {
+          if (s.total < 0) spent += Math.abs(s.total);
+          else received += s.total;
+        });
+        document.getElementById('totalSpent').textContent = '₹' + fmt(spent);
+        document.getElementById('totalReceived').textContent = '₹' + fmt(received);
+        document.getElementById('totalCount').textContent = transactions.length;
+
+        tbody.innerHTML = transactions.map(t => {
+          const amt = Number(t.amount);
+          const cls = amt < 0 ? 'debit' : 'credit';
+          const sign = amt >= 0 ? '+' : '';
+          return `<tr>
+            <td>${t.date || '—'}</td>
+            <td class="desc" title="${escapeHtml(t.description)}">${escapeHtml(t.description)}</td>
+            <td class="muted">${escapeHtml(t.account_label || '—')}</td>
+            <td class="muted">${escapeHtml(t.source_bank || '—')}</td>
+            <td class="muted">${escapeHtml(t.category || '—')}</td>
+            <td class="muted">${escapeHtml(t.txn_type || '—')}</td>
+            <td class="amt ${cls}">${sign}₹${fmt(amt)}</td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="7" class="loading">No transactions</td></tr>';
+
+        const aggBase = '/api/aggregate?' + qs.replace(/limit=[^&]+/, '');
+        const [spAgg, inAgg, moAgg, merAgg] = await Promise.all([
+          fetch(aggBase + '&dimension=category&kind=expense').then(r => r.json()),
+          fetch(aggBase + '&dimension=category&kind=income').then(r => r.json()),
+          fetch(aggBase + '&dimension=month&kind=all').then(r => r.json()),
+          fetch(aggBase + '&dimension=merchant&kind=expense').then(r => r.json())
+        ]);
+
+        drawBarH('chartSpend', spAgg.map(x => x.key), spAgg.map(x => Math.abs(x.total)), 'Spend by category (₹)', 'rgba(248,113,113,0.7)');
+        drawBarH('chartIncome', inAgg.map(x => x.key), inAgg.map(x => x.total), 'Income by category (₹)', 'rgba(74,222,128,0.7)');
+
+        const moLabs = moAgg.map(x => x.key).filter(Boolean).sort();
+        const moVals = moLabs.map(k => { const o = moAgg.find(x => x.key === k); return o ? o.count : 0; });
+        drawLine('chartMonth', moLabs, moVals, 'Transaction count / month');
+
+        const merTop = merAgg.slice(-12);
+        drawBarH('chartMerchant', merTop.map(x => x.key), merTop.map(x => Math.abs(x.total)), 'Spend by merchant (₹)', 'rgba(167,139,250,0.7)');
+
+        if (status.db) {
+          const bal = await fetch('/api/balance-series?' + qs.replace(/limit=[^&]+/, '')).then(r => r.json());
+          drawBalance('chartBalance', bal);
+        }
+      } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="7" class="error">Failed to load: ' + escapeHtml(String(e.message || e)) + '</td></tr>';
+      }
+    }
+
+    function drawBarH(canvasId, labels, data, title, color) {
+      destroyChart(canvasId);
+      if (!labels || !labels.length) return;
+      const ctx = document.getElementById(canvasId).getContext('2d');
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{ label: title, data, backgroundColor: color, borderWidth: 1 }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false }, title: { display: true, text: title, color: '#a1a1aa', font: { size: 12 } } },
+          scales: {
+            x: { ticks: { color: '#71717a', font: { size: 10 } }, grid: { color: '#2a2a2e' } },
+            y: { ticks: { color: '#71717a', font: { size: 10 } }, grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    function drawLine(canvasId, labels, data, title) {
+      destroyChart(canvasId);
+      if (!labels || !labels.length) return;
+      const ctx = document.getElementById(canvasId).getContext('2d');
+      new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: title,
+            data,
+            borderColor: 'rgb(167, 139, 250)',
+            backgroundColor: 'rgba(167, 139, 250, 0.2)',
+            fill: true,
+            tension: 0.25,
+            pointRadius: 3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#71717a' } } },
+          scales: {
+            x: { ticks: { color: '#71717a', font: { size: 10 } }, grid: { color: '#2a2a2e' } },
+            y: { beginAtZero: true, ticks: { color: '#71717a', precision: 0, font: { size: 10 } }, grid: { color: '#2a2a2e' } }
+          }
+        }
+      });
+    }
+
+    function drawBalance(canvasId, points) {
+      destroyChart(canvasId);
+      if (!points || !points.length) return;
+      const ctx = document.getElementById(canvasId).getContext('2d');
+      const byAcct = {};
+      points.forEach(p => {
+        if (!byAcct[p.account]) byAcct[p.account] = [];
+        byAcct[p.account].push(p);
+      });
+      const colors = ['#a78bfa', '#4ade80', '#f87171', '#38bdf8', '#fbbf24'];
+      let ci = 0;
+      const datasets = Object.keys(byAcct).slice(0, 5).map(acct => {
+        const series = byAcct[acct];
+        return {
+          label: acct,
+          data: series.map(d => d.balance),
+          borderColor: colors[ci++ % colors.length],
+          tension: 0.2,
+          pointRadius: 0,
+          fill: false
+        };
+      });
+      const labels = (byAcct[Object.keys(byAcct)[0]] || []).map(d => d.date);
+      new Chart(ctx, {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#71717a' } }, title: { display: true, text: 'Running sum by account (first account dates on X)', color: '#71717a', font: { size: 11 } } },
+          scales: {
+            x: { ticks: { color: '#71717a', maxRotation: 45, font: { size: 9 } }, grid: { color: '#2a2a2e' } },
+            y: { ticks: { color: '#71717a', font: { size: 10 } }, grid: { color: '#2a2a2e' } }
+          }
+        }
+      });
+    }
+
+    document.querySelectorAll('nav.tabs button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('nav.tabs button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('section.panel').forEach(s => s.classList.remove('active'));
+        document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+        if (btn.dataset.tab === 'insight') loadInsights();
+        if (btn.dataset.tab === 'plan') loadPlanning();
+      });
+    });
+
+    document.getElementById('dedupeBtn').addEventListener('click', async () => {
+      if (!confirm('Delete duplicate transactions from the database? Keeps the oldest copy per date+amount+description.')) return;
+      try {
+        const res = await fetch('/api/dedupe', { method: 'POST' });
+        const j = await res.json();
+        if (!j.ok) throw new Error(j.error || 'dedupe failed');
+        alert('Removed ' + j.removed + ' duplicate row(s).');
+        loadInsights();
+        load();
+      } catch (e) { alert(String(e.message || e)); }
+    });
+
+    async function loadInsights() {
+      const dupEl = document.getElementById('dupList');
+      const recEl = document.getElementById('recList');
+      dupEl.textContent = 'Loading…';
+      recEl.textContent = 'Loading…';
+      try {
+        const [dups, rec] = await Promise.all([
+          fetch('/api/duplicates').then(r => r.json()),
+          fetch('/api/recurring').then(r => r.json())
+        ]);
+        dupEl.innerHTML = dups.length ? dups.map(d =>
+          `<div style="margin-bottom:0.5rem">${escapeHtml(d.date)} · ₹${fmt(d.amount)} · ×${d.count}<br><span class="muted">${(d.descriptions||[]).map(escapeHtml).join(' | ')}</span></div>`
+        ).join('') : 'No duplicate date+amount groups.';
+        recEl.innerHTML = rec.length ? '<table style="width:100%;font-size:0.8rem"><tr><th>Merchant</th><th>N</th><th>Avg</th><th>Annual est.</th></tr>' +
+          rec.map(r => `<tr><td>${escapeHtml(r.merchant)}</td><td>${r.count}</td><td>₹${fmt(r.avg_spend)}</td><td>₹${fmt(r.annualized_estimate)}</td></tr>`).join('') + '</table>'
+          : 'Not enough repeating spend.';
+      } catch (e) {
+        dupEl.textContent = String(e);
+        recEl.textContent = '';
+      }
+    }
+
+    async function loadPlanning() {
+      const now = new Date();
+      const ym = document.getElementById('budgetMonth');
+      if (!ym.value) ym.value = now.toISOString().slice(0, 7);
+      try {
+        const [sc] = await Promise.all([
+          fetch('/api/scenarios').then(r => r.json())
+        ]);
+        const sel = document.getElementById('scenarioPick');
+        const v = sel.value;
+        sel.innerHTML = '<option value="">Baseline</option>' +
+          sc.map(s => '<option value="' + escapeHtml(s.id) + '">' + escapeHtml(s.name) + '</option>').join('');
+        if (v && sc.some(x => x.id === v)) sel.value = v;
+      } catch (_) {}
+      refreshForecast();
+      loadBudgetStatus();
+      loadGoalsLoans();
+    }
+
+    async function loadBudgetStatus() {
+      const ym = document.getElementById('budgetMonth').value;
+      const el = document.getElementById('budgetStatus');
+      if (!ym) { el.textContent = 'Pick a month.'; return; }
+      try {
+        const rows = await fetch('/api/budgets/status?month=' + encodeURIComponent(ym)).then(r => r.json());
+        if (rows.error) { el.textContent = rows.error; return; }
+        el.innerHTML = rows.length ? '<table style="width:100%;font-size:0.8rem"><tr><th>Category</th><th>Limit</th><th>Spent</th><th>Left</th></tr>' +
+          rows.map(b => `<tr><td>${escapeHtml(b.category)}</td><td>₹${fmt(b.amount_limit)}</td><td>₹${fmt(b.spent)}</td><td>₹${fmt(b.left)}</td></tr>`).join('') + '</table>'
+          : 'No budgets for this month. Add one below.';
+      } catch (e) {
+        el.textContent = String(e);
+      }
+    }
+
+    async function loadGoalsLoans() {
+      try {
+        const [goals, loans] = await Promise.all([
+          fetch('/api/goals').then(r => r.json()),
+          fetch('/api/loans').then(r => r.json())
+        ]);
+        document.getElementById('goalsList').innerHTML = goals.length
+          ? goals.map(g => `<div style="margin-bottom:0.4rem"><strong>${escapeHtml(g.name)}</strong> — saved ₹${fmt(g.saved_amount)} / ₹${fmt(g.target_amount)} (${g.progress_pct.toFixed(0)}%) <span class="muted">${escapeHtml(g.id)}</span></div>`).join('')
+          : 'No goals yet.';
+        const bal = (loans.balances || []).map(b =>
+          `<div>${escapeHtml(b.counterparty)}: net owed to you ₹${fmt(b.net_you_are_owed)}</div>`
+        ).join('');
+        document.getElementById('loansOut').innerHTML = (bal || '<div>No loan entries.</div>') +
+          '<div style="margin-top:0.5rem" class="muted">Recent:</div>' +
+          (loans.entries || []).slice(0, 8).map(l =>
+            `<div>${l.date} · ${escapeHtml(l.counterparty)} · ${l.direction} ₹${fmt(l.amount)}</div>`
+          ).join('');
+      } catch (e) {
+        document.getElementById('goalsList').textContent = 'DB features require Postgres.';
+      }
+    }
+
+    async function refreshForecast() {
+      const sid = document.getElementById('scenarioPick').value;
+      const q = sid ? '?scenario_id=' + encodeURIComponent(sid) : '';
+      try {
+        const f = await fetch('/api/forecast' + q).then(r => r.json());
+        document.getElementById('forecastOut').textContent =
+          'Avg monthly income: ₹' + fmt(f.avg_monthly_income) +
+          '\nAvg monthly expense: ₹' + fmt(f.avg_monthly_expense) +
+          '\nProjected net / mo: ₹' + fmt(f.projected_net) +
+          (f.one_time_adjustment ? '\nOne-time (scenario): ₹' + fmt(f.one_time_adjustment) : '');
+      } catch (e) {
+        document.getElementById('forecastOut').textContent = String(e);
+      }
+    }
+
+    document.getElementById('apply').addEventListener('click', load);
+    document.getElementById('loadBudgets').addEventListener('click', () => { loadBudgetStatus(); });
+    document.getElementById('refreshForecast').addEventListener('click', refreshForecast);
+
+    document.getElementById('saveBudget').addEventListener('click', async () => {
+      const ym = document.getElementById('budgetMonth').value;
+      const body = {
+        year_month: ym,
+        category: document.getElementById('budCat').value.trim(),
+        amount_limit: parseFloat(document.getElementById('budAmt').value || '0'),
+        rollover: document.getElementById('budRoll').checked
+      };
+      try {
+        const res = await fetch('/api/budgets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const j = await res.json();
+        if (!j.ok) throw new Error(j.error || 'failed');
+        loadBudgetStatus();
+      } catch (e) { alert(e); }
+    });
+
+    document.getElementById('saveGoal').addEventListener('click', async () => {
+      const body = {
+        name: document.getElementById('gName').value.trim(),
+        target_amount: parseFloat(document.getElementById('gTarget').value || '0'),
+        target_date: document.getElementById('gDate').value || null
+      };
+      try {
+        const res = await fetch('/api/goals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const j = await res.json();
+        if (!j.ok) throw new Error(j.error || 'failed');
+        loadGoalsLoans();
+      } catch (e) { alert(e); }
+    });
+
+    document.getElementById('patchGoal').addEventListener('click', async () => {
+      const body = { id: document.getElementById('gId').value.trim(), saved_amount: parseFloat(document.getElementById('gSaved').value || '0') };
+      try {
+        const res = await fetch('/api/goals', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const j = await res.json();
+        if (!j.ok) throw new Error(j.error || 'failed');
+        loadGoalsLoans();
+      } catch (e) { alert(e); }
+    });
+
+    document.getElementById('saveLoan').addEventListener('click', async () => {
+      const body = {
+        counterparty: document.getElementById('lnParty').value.trim(),
+        direction: document.getElementById('lnDir').value,
+        amount: parseFloat(document.getElementById('lnAmt').value || '0'),
+        date: document.getElementById('lnDate').value || null
+      };
+      try {
+        const res = await fetch('/api/loans', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const j = await res.json();
+        if (!j.ok) throw new Error(j.error || 'failed');
+        loadGoalsLoans();
+      } catch (e) { alert(e); }
+    });
+
+    document.getElementById('saveScenario').addEventListener('click', async () => {
+      const body = {
+        name: document.getElementById('scName').value.trim() || 'Scenario',
+        monthly_income_delta: parseFloat(document.getElementById('scInc').value || '0'),
+        monthly_expense_delta: parseFloat(document.getElementById('scExp').value || '0'),
+        one_time_cash: parseFloat(document.getElementById('scOne').value || '0')
+      };
+      try {
+        const res = await fetch('/api/scenarios', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const j = await res.json();
+        if (!j.ok) throw new Error(j.error || 'failed');
+        loadPlanning();
+      } catch (e) { alert(e); }
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', async () => {
+      const isDb = statusEl.className.includes('db');
+      if (!confirm(isDb ? 'Clear all DB data (transactions, accounts, budgets, goals, loans)?' : 'Clear normalized CSV files?')) return;
+      try {
+        const res = await fetch('/api/clear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ include_mappings: false }) });
+        if (!res.ok) throw new Error('clear failed');
+        await load();
+      } catch (e) { alert(e); }
+    });
+
+    async function uploadFile(mode) {
+      const file = document.getElementById('csvFile').files && document.getElementById('csvFile').files[0];
+      if (!file) { alert('Choose a CSV file.'); return; }
+      const form = new FormData();
+      form.append('file', file);
+      form.append('mode', mode);
+      try {
+        const res = await fetch('/api/upload-csv', { method: 'POST', body: form });
+        const payload = await res.json();
+        if (!res.ok || !payload.ok) throw new Error(payload.error || 'Upload failed');
+        document.getElementById('csvFile').value = '';
+        await load();
+        alert('Imported ' + payload.rows + ' row(s) (' + payload.mode + ')');
+      } catch (e) { alert(e); }
+    }
+
+    document.getElementById('uploadStmt').addEventListener('click', () => uploadFile('statement'));
+    document.getElementById('uploadCanon').addEventListener('click', () => uploadFile('canonical'));
+
+    load();
+  </script>
+</body>
+</html>

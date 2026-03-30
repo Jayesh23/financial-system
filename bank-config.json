@@ -1,0 +1,70 @@
+{
+  "banks": {
+    "SBI": {
+      "file_patterns": ["SBI", "State Bank"],
+      "default_account_type": "savings",
+      "path_segments": [
+        { "substring": "DEBIT", "account_type": "savings", "label": "Savings" },
+        { "substring": "CREDIT", "account_type": "credit_card", "label": "Credit Card" }
+      ],
+      "mappings": {
+        "date": ["Value Date", "Transaction Date", "Date"],
+        "description": ["Narration", "Transaction Details", "Particulars"],
+        "debit": ["Debit", "Withdrawal Amt"],
+        "credit": ["Credit", "Deposit Amt"],
+        "amount": ["Amount"]
+      },
+      "date_format": "auto"
+    },
+    "HDFC": {
+      "file_patterns": ["HDFC", "Acct Statement", "BilledStatements"],
+      "default_account_type": "savings",
+      "path_segments": [
+        { "substring": "DEBIT", "account_type": "savings", "label": "Savings" },
+        { "substring": "CREDIT", "account_type": "credit_card", "label": "Credit Card" }
+      ],
+      "filename_segments": [
+        { "substring": "BilledStatements", "account_type": "credit_card", "label": "Credit Card" },
+        { "substring": "Acct Statement", "account_type": "savings", "label": "Savings" }
+      ],
+      "skip_rows": [0, 1, 3],
+      "mappings": {
+        "date": ["Date", "Value Dt", "Value Date", "Txn Date", "DATE"],
+        "description": ["Narration", "Description"],
+        "debit": ["Withdrawal Amt."],
+        "credit": ["Deposit Amt."],
+        "amount": ["Amount", "AMT"],
+        "type": ["Dr/Cr", "Txn Type", "Debit /Credit", "Debit/Credit"]
+      },
+      "date_format": "auto"
+    },
+    "AXIS": {
+      "file_patterns": ["AXIS", "Axis"],
+      "default_account_type": "savings",
+      "path_segments": [
+        { "substring": "DEBIT", "account_type": "savings", "label": "Savings" },
+        { "substring": "CREDIT", "account_type": "credit_card", "label": "Credit Card" }
+      ],
+      "mappings": {
+        "date": ["Date", "Transaction Date"],
+        "description": ["Description", "Narration"],
+        "amount": ["Amount", "Txn Amount"],
+        "debit": ["Debit"],
+        "credit": ["Credit"]
+      },
+      "date_format": "auto"
+    },
+    "generic": {
+      "file_patterns": [],
+      "mappings": {
+        "date": ["date", "txn date", "value date"],
+        "description": ["description", "narration", "particulars", "details"],
+        "amount": ["amount", "txn amount", "value"],
+        "debit": ["debit", "withdrawal"],
+        "credit": ["credit", "deposit"]
+      },
+      "date_format": "auto"
+    }
+  }
+}
+

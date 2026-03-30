@@ -1,0 +1,14 @@
+README.md
+pyproject.toml
+setup.py
+src/finance_tracer/__init__.py
+src/finance_tracer/cli.py
+src/finance_tracer/db.py
+src/finance_tracer/pipeline.py
+src/finance_tracer/xml_to_csv.py
+src/finance_tracer.egg-info/PKG-INFO
+src/finance_tracer.egg-info/SOURCES.txt
+src/finance_tracer.egg-info/dependency_links.txt
+src/finance_tracer.egg-info/top_level.txt
+tests/test_dummy_e2e.py
+tests/test_pipeline_unit.py
